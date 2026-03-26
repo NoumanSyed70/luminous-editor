@@ -1,0 +1,6 @@
+node_modules/
+dist/
+.DS_Store
+*.tgz
+public/models/models/isnet
+public/models/models/isnet_fp16
