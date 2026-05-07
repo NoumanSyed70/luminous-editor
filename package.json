@@ -17,6 +17,7 @@
   "dependencies": {
     "@imgly/background-removal": "^1.7.0",
     "@imgly/background-removal-data": "^1.4.5",
+    "@vercel/analytics": "^2.0.1",
     "lucide-react": "^0.577.0",
     "onnxruntime-web": "^1.21.0",
     "react": "^19.2.4",
