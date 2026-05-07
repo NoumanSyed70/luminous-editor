@@ -5,8 +5,9 @@
   "main": "index.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "dev": "vite",
-    "build": "vite build",
+    "generate:seo": "node scripts/generate-seo-assets.js",
+    "dev": "node scripts/generate-seo-assets.js && vite",
+    "build": "node scripts/generate-seo-assets.js && vite build",
     "preview": "vite preview"
   },
   "keywords": [],

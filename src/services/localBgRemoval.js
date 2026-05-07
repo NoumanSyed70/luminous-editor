@@ -1,5 +1,3 @@
-import { removeBackground, preload } from '@imgly/background-removal';
-
 // ═══════════════════════════════════════════════════════════════════
 // ⚡ LOCAL BACKGROUND REMOVAL — PERMANENT FIX
 // ═══════════════════════════════════════════════════════════════════
@@ -24,6 +22,15 @@ async function detectBestDevice() {
 
 // ---------- Build Config (cached) ----------
 let resolvedDevice = null;
+let backgroundRemovalRuntimePromise = null;
+
+async function loadBackgroundRemovalRuntime() {
+  if (!backgroundRemovalRuntimePromise) {
+    backgroundRemovalRuntimePromise = import('@imgly/background-removal');
+  }
+  return backgroundRemovalRuntimePromise;
+}
+
 async function getConfig(onProgress) {
   if (!resolvedDevice) resolvedDevice = await detectBestDevice();
 
@@ -58,6 +65,7 @@ let preloaded = false;
 export async function preloadModel() {
   if (preloaded) return;
   try {
+    const { preload } = await loadBackgroundRemovalRuntime();
     const cfg = await getConfig();
     delete cfg.progress;
     await preload(cfg);
@@ -221,6 +229,7 @@ export async function processLocalBackgroundRemoval(imageSource, onProgress) {
   const originalBlob = await ensureBlob(imageSource);
   const inferenceBlob = await resizeIfNeeded(originalBlob, 1024);
   try {
+    const { removeBackground } = await loadBackgroundRemovalRuntime();
     const config = await getConfig(onProgress);
     onProgress?.(8);
     const lowResResultBlob = await removeBackground(inferenceBlob, config);
@@ -231,6 +240,7 @@ export async function processLocalBackgroundRemoval(imageSource, onProgress) {
     // Retry on CPU so removal still works instead of hard failing.
     if (!shouldRetryOnCpu(error) || resolvedDevice === 'cpu') throw error;
     resolvedDevice = 'cpu';
+    const { removeBackground } = await loadBackgroundRemovalRuntime();
     const cpuConfig = await getConfig(onProgress);
     onProgress?.(12);
     const lowResResultBlob = await removeBackground(inferenceBlob, cpuConfig);

@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { processLocalBackgroundRemoval, preloadModel } from './services/localBgRemoval';
 import { useEditorState, useEditorDispatch, useEditorHistory, DEFAULT_DOCUMENT_SIZE } from './EditorContext';
 import { useEditorTools } from './hooks/useEditorTools';
+import { useSeoMetadata } from './hooks/useSeoMetadata';
+import { useDeferredTextFonts } from './hooks/useDeferredTextFonts';
 import { 
   MousePointer2, Brush, Eraser, Crop, Type, Shapes, 
   Sparkles, Image as ImageIcon, 
@@ -190,6 +192,19 @@ const ADJUST_SLIDERS = [
   { key: 'vignette', label: 'Vignette' },
 ];
 
+const SEO_TITLE = 'Luminous Editor | AI Background Removal and Photo Editing';
+const SEO_DESCRIPTION =
+  'Luminous Editor is a browser-based photo editor with local AI background removal, layered editing, text tools, filters, crop, and export controls.';
+const APP_SCHEMA = [
+  {
+    '@type': 'SoftwareApplication',
+    name: 'Luminous Editor',
+    applicationCategory: 'PhotoEditorApplication',
+    operatingSystem: 'Web',
+    description: SEO_DESCRIPTION,
+  },
+];
+
 export default function App() {
   const state = useEditorState();
   const dispatch = useEditorDispatch();
@@ -208,6 +223,16 @@ export default function App() {
   const inlineEditorRef = useRef(null);
   const gaussianBlurRafRef = useRef(null);
   const gaussianBlurPendingRef = useRef(null);
+  const shouldLoadTextFonts = state.selectedTool === 'text' || state.layerStack.some((layer) => layer.type === 'text');
+
+  useDeferredTextFonts(shouldLoadTextFonts);
+  useSeoMetadata({
+    title: SEO_TITLE,
+    description: SEO_DESCRIPTION,
+    canonicalPath: window.location.pathname,
+    image: '/og-image.svg',
+    schema: APP_SCHEMA,
+  });
 
   const activeLayer = state.layerStack.find(l => l.id === state.activeLayerId);
   const activeTextLayer = activeLayer?.type === 'text' ? activeLayer : null;
@@ -1538,7 +1563,10 @@ export default function App() {
     };
     return (
       <button 
+        type="button"
         onClick={handleClick}
+        aria-pressed={isActive}
+        aria-label={label}
         className={`flex flex-col items-center justify-center w-full py-3 transition-all ${
           isActive 
             ? 'bg-primary/10 text-primary border-r-2 border-primary' 
@@ -1571,18 +1599,21 @@ export default function App() {
       />
       <header className="fixed top-0 left-0 w-full z-[100] grid grid-cols-[1fr_auto_1fr] items-center px-6 h-14 glass-panel shadow-2xl border-b border-white/5 disabled-select gap-4">
         <div className="flex items-center gap-8 min-w-0">
-          <span className="text-xl font-extrabold tracking-tighter text-primary font-headline italic">LUMINOUS</span>
-          <nav className="hidden md:flex gap-6 items-center">
+          <h1 id="app-title" className="text-xl font-extrabold tracking-tighter text-primary font-headline italic">LUMINOUS</h1>
+          <nav className="hidden md:flex gap-6 items-center" aria-label="Primary">
             <div className="relative" ref={fileMenuRef}>
               <button
                 type="button"
                 onClick={() => setShowFileMenu((v) => !v)}
+                aria-haspopup="menu"
+                aria-expanded={showFileMenu}
+                aria-controls="file-menu"
                 className="text-primary font-bold border-b-2 border-primary pb-1 text-[0.7rem] uppercase tracking-widest"
               >
                 File
               </button>
               {showFileMenu && (
-                <div className="absolute left-0 top-7 z-[120] w-64 rounded-xl border border-white/10 bg-zinc-900/95 backdrop-blur-md shadow-[0_20px_60px_rgba(0,0,0,0.6)] p-2 space-y-1">
+                <div id="file-menu" role="menu" className="absolute left-0 top-7 z-[120] w-64 rounded-xl border border-white/10 bg-zinc-900/95 backdrop-blur-md shadow-[0_20px_60px_rgba(0,0,0,0.6)] p-2 space-y-1">
                   <button
                     type="button"
                     onClick={handleNewProject}
@@ -1693,7 +1724,7 @@ export default function App() {
         </div>
       </header>
 
-      <aside className="fixed left-0 top-14 h-[calc(100vh-3.5rem)] w-16 z-40 flex flex-col items-center py-4 glass-panel border-r border-white/5">
+      <aside className="fixed left-0 top-14 h-[calc(100vh-3.5rem)] w-16 z-40 flex flex-col items-center py-4 glass-panel border-r border-white/5" aria-label="Tools">
         <div className="flex flex-col w-full gap-2">
           <ToolButton id="select" icon={MousePointer2} label="Select" />
           <ToolButton id="brush" icon={Brush} label="Brush" />
@@ -2238,7 +2269,7 @@ export default function App() {
         </div>
       )}
 
-      <main className="ml-16 mt-14 h-[calc(100vh-3.5rem)] relative flex min-h-0 bg-background overflow-hidden">
+      <main className="ml-16 mt-14 h-[calc(100vh-3.5rem)] relative flex min-h-0 bg-background overflow-hidden" aria-labelledby="app-title">
         
         {showExportOptions && (
           <div className="absolute top-20 right-8 z-40 w-80 glass-panel rounded-2xl shadow-[0_20px_60px_rgba(0,0,0,0.6)] border border-white/10 p-5">
@@ -2288,6 +2319,7 @@ export default function App() {
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
+          aria-label="Canvas workspace"
         >
           <div
             ref={workAreaRef}
@@ -2355,9 +2387,11 @@ export default function App() {
                   >
                     {!isTextLayer && (
                       <img 
-                        alt={layer.name} 
+                          alt={layer.name || 'Editor layer'} 
                         className="absolute inset-0 w-full h-full pointer-events-none"
                         src={layer.imageData}
+                          loading="lazy"
+                          decoding="async"
                         style={{ display: isDrawingLayer && state.selectedTool !== 'brush' ? 'none' : 'block' }}
                       />
                     )}
@@ -2573,7 +2607,7 @@ export default function App() {
         </section>
 
         {/* Right Panel (Layers) */}
-        <aside className="w-80 glass-panel border-l border-white/5 flex flex-col shadow-[-10px_0_30px_rgba(0,0,0,0.3)] select-none">
+        <aside className="w-80 glass-panel border-l border-white/5 flex flex-col shadow-[-10px_0_30px_rgba(0,0,0,0.3)] select-none" aria-label="Layers and adjustments">
           <div className="p-5 flex items-center justify-between">
             <h3 className="font-headline font-extrabold text-[0.7rem] tracking-[0.2em] text-on-surface-variant uppercase">LAYERS</h3>
             <div className="flex">
@@ -2591,6 +2625,15 @@ export default function App() {
                 <div 
                   key={layer.id}
                   onClick={() => dispatch({ type: 'SET_ACTIVE_LAYER', payload: { id: layer.id } })}
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={isActive}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      dispatch({ type: 'SET_ACTIVE_LAYER', payload: { id: layer.id } });
+                    }
+                  }}
                   className={`group p-3 rounded-xl transition-all cursor-pointer ${
                     isActive 
                       ? 'bg-primary/10 border-2 border-primary shadow-[0_0_15px_rgba(99,102,241,0.3)] ring-2 ring-primary/40' 
@@ -2599,7 +2642,9 @@ export default function App() {
                 >
                   <div className="flex items-center gap-3 mb-3">
                     <button 
+                      type="button"
                       onClick={(e) => { e.stopPropagation(); dispatch({ type: 'TOGGLE_VISIBILITY', payload: { id: layer.id }}); }} 
+                      aria-label={`${layer.isVisible ? 'Hide' : 'Show'} ${layer.name}`}
                       className={isActive ? "text-primary flex-none" : "text-on-surface-variant hover:text-white flex-none"}
                     >
                       {layer.isVisible ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
@@ -2611,20 +2656,26 @@ export default function App() {
                     </span>
                     <div className="flex flex-col gap-1 mx-1 ml-auto">
                       <button 
+                        type="button"
                         onClick={(e) => { e.stopPropagation(); dispatch({ type: 'REORDER_LAYER', payload: { id: layer.id, direction: -1 } }) }} 
+                        aria-label={`Move ${layer.name} up`}
                         className="hover:text-primary text-on-surface-variant bg-white/5 rounded"
                       >
                         <ChevronUp className="w-3 h-3" />
                       </button>
                       <button 
+                        type="button"
                         onClick={(e) => { e.stopPropagation(); dispatch({ type: 'REORDER_LAYER', payload: { id: layer.id, direction: 1 } }) }} 
+                        aria-label={`Move ${layer.name} down`}
                         className="hover:text-primary text-on-surface-variant bg-white/5 rounded"
                       >
                         <ChevronDown className="w-3 h-3" />
                       </button>
                     </div>
                     <button 
+                      type="button"
                       onClick={(e) => { e.stopPropagation(); dispatch({ type: 'DELETE_LAYER', payload: { id: layer.id } }) }} 
+                      aria-label={`Delete ${layer.name}`}
                       className="mx-1 hover:text-red-400 text-on-surface-variant bg-white/5 rounded p-0.5"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
